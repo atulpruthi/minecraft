@@ -1,0 +1,323 @@
+:root {
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+  line-height: 1.3;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.92);
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: #0b1020;
+}
+
+#app {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.accountBtn {
+  position: absolute;
+  right: 14px;
+  top: 14px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(0, 0, 0, 0.26);
+  color: rgba(255, 255, 255, 0.92);
+  font-weight: 800;
+  cursor: pointer;
+  pointer-events: auto;
+  user-select: none;
+}
+
+.accountBtn:hover {
+  background: rgba(0, 0, 0, 0.34);
+}
+
+.auth {
+  position: absolute;
+  right: 14px;
+  top: 54px;
+  width: min(320px, calc(100vw - 28px));
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.38);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(8px);
+  pointer-events: auto;
+}
+
+.auth.hidden {
+  display: none;
+}
+
+.auth h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.auth .row {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.auth input {
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.92);
+  outline: none;
+}
+
+.auth button {
+  flex: 1;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.10);
+  color: rgba(255, 255, 255, 0.92);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.auth button:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.auth .msg {
+  margin-top: 8px;
+  font-size: 12px;
+  opacity: 0.92;
+}
+
+.auth .msg.error {
+  color: rgba(255, 190, 190, 0.98);
+}
+
+#title {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+}
+
+#help {
+  position: absolute;
+  top: 40px;
+  left: 14px;
+  max-width: min(720px, calc(100vw - 28px));
+  opacity: 0.92;
+  font-size: 13px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+}
+
+#tracker {
+  position: absolute;
+  top: 104px;
+  left: 14px;
+  display: none;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.18);
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+  user-select: none;
+}
+
+#tracker.visible {
+  display: inline-flex;
+}
+
+.tracker-arrow {
+  width: 0;
+  height: 0;
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-bottom: 12px solid rgba(255, 255, 255, 0.92);
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55));
+  transform-origin: 50% 65%;
+}
+
+.tracker-text {
+  font-size: 12px;
+  opacity: 0.95;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+  white-space: nowrap;
+}
+
+#brightness {
+  position: absolute;
+  top: 62px;
+  left: 14px;
+  font-size: 12px;
+  opacity: 0.9;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+}
+
+#health {
+  position: absolute;
+  top: 82px;
+  left: 14px;
+  font-size: 12px;
+  opacity: 0.95;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+  letter-spacing: 0.2px;
+}
+
+.eatBtn {
+  position: absolute;
+  left: 14px;
+  bottom: 44px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(0, 0, 0, 0.26);
+  color: rgba(255, 255, 255, 0.92);
+  font-weight: 800;
+  cursor: pointer;
+  pointer-events: auto;
+  user-select: none;
+}
+
+.eatBtn:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.34);
+}
+
+.eatBtn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+#status {
+  position: absolute;
+  bottom: 14px;
+  left: 14px;
+  font-size: 12px;
+  opacity: 0.9;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+}
+
+#collection {
+  position: absolute;
+  left: 14px;
+  top: 126px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: calc(100vh - 170px);
+  overflow: hidden;
+}
+
+.collection-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.18);
+  backdrop-filter: blur(6px);
+}
+
+.collection-item.selected {
+  border-color: rgba(255, 255, 255, 0.82);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.22), 0 0 0 2px rgba(255, 255, 255, 0.18) inset;
+}
+
+.collection-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.collection-label {
+  font-size: 12px;
+  opacity: 0.95;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+  white-space: nowrap;
+}
+
+.collection-key {
+  margin-left: auto;
+  min-width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+#crosshair {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  margin-top: -8px;
+}
+
+#crosshair::before,
+#crosshair::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+
+#crosshair::before {
+  width: 2px;
+  height: 14px;
+  transform: translate(-50%, -50%);
+}
+
+#crosshair::after {
+  width: 14px;
+  height: 2px;
+  transform: translate(-50%, -50%);
+}
