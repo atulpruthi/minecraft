@@ -2,13 +2,15 @@ import * as THREE from 'three'
 import { BLOCK } from './constants.js'
 
 // Generates a procedural texture atlas (no external assets).
-// Layout is a 4x2 grid, each tile is `tileSize`.
+// Layout is a 4x3 grid, each tile is `tileSize`.
 //
 // Row 0 (top):
 //  [0,0] GrassTop  [1,0] GrassSide  [2,0] Dirt  [3,0] Stone
 // Row 1 (bottom):
 //  [0,1] Wood  [1,1] Leaves
 //  [2,1] Sand  [3,1] Brick
+// Row 2:
+//  [0,2] Water  [1,2] Bed
 
 const mulberry32 = (seed) => () => {
   let t = (seed += 0x6d2b79f5)
@@ -170,10 +172,56 @@ const drawBrick = (ctx, x0, y0, size) => {
   }
 }
 
+const drawWater = (ctx, x0, y0, size) => {
+  // Deep blue base
+  fillNoise(ctx, x0, y0, size, '#2b76c9', 333)
+
+  // Soft vertical gradient (lighter near top)
+  const g = ctx.createLinearGradient(0, y0, 0, y0 + size)
+  g.addColorStop(0, 'rgba(160,220,255,0.40)')
+  g.addColorStop(1, 'rgba(0,0,0,0.15)')
+  ctx.fillStyle = g
+  ctx.fillRect(x0, y0, size, size)
+
+  // Wavy highlights
+  ctx.fillStyle = 'rgba(255,255,255,0.12)'
+  for (let i = 0; i < 8; i++) {
+    const yy = y0 + Math.floor((i / 8) * size) + Math.floor(Math.random() * 3)
+    const len = Math.floor(size * (0.45 + Math.random() * 0.45))
+    const xx = x0 + Math.floor(Math.random() * (size - len))
+    ctx.fillRect(xx, yy, len, 1)
+  }
+
+  drawVignette(ctx, x0, y0, size, 0.16)
+}
+
+const drawBed = (ctx, x0, y0, size) => {
+  // Red blanket base
+  fillNoise(ctx, x0, y0, size, '#b71c1c', 444)
+
+  // Pillow strip
+  const pillowH = Math.max(2, Math.floor(size * 0.28))
+  ctx.fillStyle = '#f5f5f5'
+  ctx.fillRect(x0, y0, size, pillowH)
+
+  // Simple shading line between pillow and blanket
+  ctx.fillStyle = 'rgba(0,0,0,0.18)'
+  ctx.fillRect(x0, y0 + pillowH, size, 1)
+
+  // A couple of "stitches"
+  ctx.fillStyle = 'rgba(255,255,255,0.10)'
+  for (let i = 0; i < 4; i++) {
+    const yy = y0 + pillowH + Math.floor(((i + 1) / 5) * (size - pillowH))
+    ctx.fillRect(x0 + 2, yy, size - 4, 1)
+  }
+
+  drawVignette(ctx, x0, y0, size, 0.18)
+}
+
 export const createAtlasTexture = ({ tileSize = 32 } = {}) => {
   const canvas = document.createElement('canvas')
   const cols = 4
-  const rows = 2
+  const rows = 3
   canvas.width = tileSize * cols
   canvas.height = tileSize * rows
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
@@ -243,6 +291,35 @@ export const createAtlasTexture = ({ tileSize = 32 } = {}) => {
     drawVignette(ctx, x0, y0, tileSize, 0.2)
   }
 
+  // Water
+  {
+    const { x0, y0 } = tile(0, 2)
+    drawWater(ctx, x0, y0, tileSize)
+  }
+
+  // Bed
+  {
+    const { x0, y0 } = tile(1, 2)
+    drawBed(ctx, x0, y0, tileSize)
+  }
+
+  // White (for city walls/ceilings)
+  {
+    const { x0, y0 } = tile(2, 2)
+    fillNoise(ctx, x0, y0, tileSize, '#f5f5f5', 515)
+    // subtle panel lines
+    ctx.strokeStyle = 'rgba(0,0,0,0.06)'
+    ctx.lineWidth = 1
+    for (let i = 0; i < 5; i++) {
+      const yy = y0 + Math.floor(((i + 1) / 6) * tileSize)
+      ctx.beginPath()
+      ctx.moveTo(x0 + 2, yy)
+      ctx.lineTo(x0 + tileSize - 2, yy)
+      ctx.stroke()
+    }
+    drawVignette(ctx, x0, y0, tileSize, 0.14)
+  }
+
   const texture = new THREE.CanvasTexture(canvas)
   texture.magFilter = THREE.LinearFilter
   texture.minFilter = THREE.LinearMipmapLinearFilter
@@ -258,7 +335,13 @@ export const createAtlasTexture = ({ tileSize = 32 } = {}) => {
     const u1 = (tileX + 1) / cols
     const v1 = 1 - tileY / rows
     const v0 = 1 - (tileY + 1) / rows
-    return { u0, v0, u1, v1 }
+    // Return an array for convenience (icons), but also attach named props (mesher).
+    const uv = [u0, v0, u1, v1]
+    uv.u0 = u0
+    uv.v0 = v0
+    uv.u1 = u1
+    uv.v1 = v1
+    return uv
   }
 
   const TILE = {
@@ -270,6 +353,9 @@ export const createAtlasTexture = ({ tileSize = 32 } = {}) => {
     Leaves: tileUV(1, 1),
     Sand: tileUV(2, 1),
     Brick: tileUV(3, 1),
+    Water: tileUV(0, 2),
+    Bed: tileUV(1, 2),
+    White: tileUV(2, 2),
   }
 
   const uvFor = (type, faceKind) => {
@@ -291,6 +377,12 @@ export const createAtlasTexture = ({ tileSize = 32 } = {}) => {
         return TILE.Sand
       case BLOCK.Brick:
         return TILE.Brick
+      case BLOCK.Water:
+        return TILE.Water
+      case BLOCK.Bed:
+        return TILE.Bed
+      case BLOCK.White:
+        return TILE.White
       default:
         return TILE.Stone
     }

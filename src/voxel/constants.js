@@ -1,4 +1,4 @@
-export const WORLD = { sizeX: 48, sizeY: 24, sizeZ: 48 }
+export const WORLD = { sizeX: 48, sizeY: 256, sizeZ: 48 }
 export const CHUNK = { size: 16 }
 
 // Block types: 1 grass, 2 dirt, 3 stone, 4 wood
@@ -11,6 +11,9 @@ export const BLOCK = {
   Sand: 6,
   Brick: 7,
   Rose: 8,
+  Water: 9,
+  Bed: 10,
+  White: 11,
 }
 
 export const BLOCK_NAMES = {
@@ -22,13 +25,16 @@ export const BLOCK_NAMES = {
   [BLOCK.Sand]: 'Sand',
   [BLOCK.Brick]: 'Brick',
   [BLOCK.Rose]: 'Rose',
+  [BLOCK.Water]: 'Water',
+  [BLOCK.Bed]: 'Bed',
+  [BLOCK.White]: 'White',
 }
 
 export const isSolidType = (t) => typeof t === 'number' && t > 0
 
 // Collidable blocks for player/mobs.
 // (Plants like roses should not block movement.)
-export const isCollidableType = (t) => typeof t === 'number' && t > 0 && t !== BLOCK.Rose
+export const isCollidableType = (t) => typeof t === 'number' && t > 0 && t !== BLOCK.Rose && t !== BLOCK.Water
 
 export const blockKey = (x, y, z) => `${x},${y},${z}`
 export const parseBlockKey = (key) => {

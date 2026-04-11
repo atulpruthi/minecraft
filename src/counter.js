@@ -1,4 +1,5 @@
 export function setupCounter(element) {
+  // patch-test
   let counter = 0
   const setCounter = (count) => {
     counter = count

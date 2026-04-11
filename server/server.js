@@ -44,13 +44,27 @@ const ensureSchema = async () => {
     await pool.execute(`
       CREATE TABLE IF NOT EXISTS saves (
         user_id INT NOT NULL,
+        slot VARCHAR(32) NOT NULL DEFAULT 'world1',
         edits JSON NOT NULL,
         state JSON NOT NULL,
         updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-        PRIMARY KEY (user_id),
+        PRIMARY KEY (user_id, slot),
         CONSTRAINT fk_saves_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
       ) ENGINE=InnoDB;
     `)
+
+    // Best-effort migration for older installs (single save per user).
+    // These may fail depending on MySQL version/privileges; ignore errors.
+    try {
+      await pool.execute(`ALTER TABLE saves ADD COLUMN slot VARCHAR(32) NOT NULL DEFAULT 'world1'`)
+    } catch {
+      // ignore
+    }
+    try {
+      await pool.execute(`ALTER TABLE saves DROP PRIMARY KEY, ADD PRIMARY KEY (user_id, slot)`)
+    } catch {
+      // ignore
+    }
   } catch (e) {
     const code = e?.code ? String(e.code) : 'unknown'
     const msg = e?.message ? String(e.message) : String(e)
@@ -75,6 +89,20 @@ app.use(express.json({ limit: '5mb' }))
 // This is an in-memory shared world (not persisted).
 const server = http.createServer(app)
 const wss = new WebSocketServer({ server, path: '/ws' })
+
+const fatalListenError = (err) => {
+  const code = err?.code ? String(err.code) : ''
+  if (code === 'EADDRINUSE') {
+    console.error(`[save-server] ERROR: Port ${PORT} is already in use.`)
+    console.error(`[save-server] Close the other server using that port, or change PORT in .env.`)
+  } else {
+    console.error('[save-server] ERROR:', err)
+  }
+  process.exit(1)
+}
+
+server.on('error', fatalListenError)
+wss.on('error', fatalListenError)
 
 let nextConnId = 1
 /** @type {Map<any, {id:number, username:string, room:string, pos:{x:number,y:number,z:number,yaw:number}}>} */
@@ -142,6 +170,7 @@ wss.on('connection', (ws, req) => {
     username: 'player',
     room: MP_DEFAULT_ROOM,
     pos: { x: 0, y: 0, z: 0, yaw: 0 },
+    lastChatAt: 0,
   }
   clients.set(ws, client)
 
@@ -269,6 +298,17 @@ wss.on('connection', (ws, req) => {
       broadcastRoom(roomKey, { type: 'edits', edits: accepted }, ws)
       return
     }
+
+    if (msg.type === 'chat') {
+      const now = Date.now()
+      if (now - Number(client.lastChatAt ?? 0) < 200) return
+      client.lastChatAt = now
+
+      const text = String(msg.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 200)
+      if (!text) return
+      broadcastRoom(client.room, { type: 'chat', id: client.id, username: client.username, text, at: now }, ws)
+      return
+    }
   })
 
   ws.on('close', () => {
@@ -312,6 +352,12 @@ app.get('/api/health', (_req, res) => {
 })
 
 const cleanUsername = (raw) => {
+  const s = String(raw ?? '').trim()
+  const cleaned = s.replace(/\s+/g, '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32)
+  return cleaned
+}
+
+const cleanSlot = (raw) => {
   const s = String(raw ?? '').trim()
   const cleaned = s.replace(/\s+/g, '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32)
   return cleaned
@@ -388,9 +434,26 @@ app.get('/api/me', authRequired, async (req, res) => {
   res.json({ ok: true, user: { id: req.user.id, username: req.user.username } })
 })
 
-app.get('/api/save', authRequired, async (req, res) => {
+app.get('/api/saves', authRequired, async (req, res) => {
   try {
-    const [rows] = await pool.execute('SELECT edits, state, updated_at FROM saves WHERE user_id = ?', [req.user.id])
+    const [rows] = await pool.execute('SELECT slot, updated_at FROM saves WHERE user_id = ? ORDER BY slot ASC', [req.user.id])
+    const saves = (rows ?? []).map((r) => ({
+      slot: cleanSlot(r.slot) || 'world1',
+      savedAt: new Date(r.updated_at).getTime(),
+    }))
+    res.json({ ok: true, saves })
+  } catch {
+    res.status(500).json({ error: 'Failed to list saves' })
+  }
+})
+
+app.get('/api/save', authRequired, async (req, res) => {
+  const slot = cleanSlot(req.query?.slot) || 'world1'
+  try {
+    const [rows] = await pool.execute('SELECT edits, state, updated_at FROM saves WHERE user_id = ? AND slot = ?', [
+      req.user.id,
+      slot,
+    ])
     const row = rows?.[0]
     if (!row) return res.status(404).json({ error: 'Not found' })
 
@@ -411,7 +474,7 @@ app.get('/api/save', authRequired, async (req, res) => {
       return res.status(500).json({ error: 'Corrupt save data' })
     }
 
-    res.json({ v: 1, savedAt: new Date(row.updated_at).getTime(), edits, state })
+    res.json({ v: 1, slot, savedAt: new Date(row.updated_at).getTime(), edits, state })
   } catch {
     res.status(500).json({ error: 'Failed to load save' })
   }
@@ -420,6 +483,7 @@ app.get('/api/save', authRequired, async (req, res) => {
 app.post('/api/save', authRequired, async (req, res) => {
   const body = req.body
   if (!body || typeof body !== 'object') return res.status(400).json({ error: 'Invalid body' })
+  const slot = cleanSlot(req.query?.slot ?? body.slot) || 'world1'
   const edits = body.edits
   const state = body.state
   if (!Array.isArray(edits)) return res.status(400).json({ error: 'Invalid edits' })
@@ -427,12 +491,22 @@ app.post('/api/save', authRequired, async (req, res) => {
 
   try {
     await pool.execute(
-      'INSERT INTO saves (user_id, edits, state) VALUES (?, CAST(? AS JSON), CAST(? AS JSON)) ON DUPLICATE KEY UPDATE edits = VALUES(edits), state = VALUES(state)',
-      [req.user.id, JSON.stringify(edits), JSON.stringify(state)]
+      'INSERT INTO saves (user_id, slot, edits, state) VALUES (?, ?, CAST(? AS JSON), CAST(? AS JSON)) ON DUPLICATE KEY UPDATE edits = VALUES(edits), state = VALUES(state)',
+      [req.user.id, slot, JSON.stringify(edits), JSON.stringify(state)]
     )
-    res.json({ ok: true })
+    res.json({ ok: true, slot })
   } catch {
     res.status(500).json({ error: 'Failed to write save' })
+  }
+})
+
+app.delete('/api/save', authRequired, async (req, res) => {
+  const slot = cleanSlot(req.query?.slot) || 'world1'
+  try {
+    await pool.execute('DELETE FROM saves WHERE user_id = ? AND slot = ?', [req.user.id, slot])
+    res.json({ ok: true, slot })
+  } catch {
+    res.status(500).json({ error: 'Failed to delete save' })
   }
 })
 

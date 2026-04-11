@@ -90,3 +90,7 @@ Notes:
 ## Notes
 
 - This is a simple, chunk-less world meant as a starter. Next step is adding chunk meshing, better collisions, and a block texture atlas.
+
+## Mods
+
+_(Coming soon.)_
